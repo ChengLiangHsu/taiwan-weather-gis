@@ -2,6 +2,8 @@
 
 中央氣象署縣市天氣預報與互動地圖。
 
+![台灣氣象 GIS 平台成果展示](docs/images/demo.png)
+
 - 網站：https://taiwan-weather-gis.vercel.app
 - 主要來源：[一週預報 F-D0047-091](https://opendata.cwa.gov.tw/dataset/forecast/F-D0047-091)、[日出日沒 A-B0062-001](https://opendata.cwa.gov.tw/dataset/astronomy/A-B0062-001)。
 - 一週資料無法取得時，使用 F-C0032-001 的 36 小時預報；不推估一週數值。
