@@ -1,0 +1,7 @@
+.env*
+*.db
+*.db-journal
+main.ipynb
+stitch_taiwan_weather_gis_platform/
+tests/
+docs/

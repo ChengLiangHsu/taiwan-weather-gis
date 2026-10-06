@@ -75,7 +75,7 @@ export default function Navbar({
             {isDropdownOpen && (
               <div className="absolute top-full left-0 mt-2 w-48 max-h-64 overflow-y-auto bg-white rounded-xl shadow-xl border border-outline-variant/40 p-2 z-50 scrollbar-none">
                 <div className="text-xs text-[#707881] px-2 py-1 font-semibold">
-                  選擇觀測縣市
+                  選擇預報縣市
                 </div>
                 {counties.map((c) => (
                   <button

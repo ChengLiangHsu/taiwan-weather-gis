@@ -1,0 +1,15 @@
+{
+  "verifiedAt": "2026-10-05T03:22:25.383Z",
+  "target": "https://taiwan-weather-gis.vercel.app",
+  "counties": 22,
+  "checks": 1584,
+  "differences": [],
+  "officialTableUpdated": "2026/10/05 11:05:09",
+  "officialChartUpdated": "2026/10/05 11:05:09",
+  "sources": {
+    "weekly": "https://www.cwa.gov.tw/Data/js/week/ChartData_Week_County_C.js",
+    "periods": "https://www.cwa.gov.tw/Data/js/TableData_36hr_County_C.js",
+    "weekAPI": "https://opendata.cwa.gov.tw/api/v1/rest/datastore/F-D0047-091",
+    "sunAPI": "https://opendata.cwa.gov.tw/api/v1/rest/datastore/A-B0062-001"
+  }
+}

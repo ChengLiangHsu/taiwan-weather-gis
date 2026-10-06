@@ -2,12 +2,20 @@
   "name": "taiwan-weather-gis",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
+    "predev": "node scripts/check-runtime.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/check-runtime.mjs",
     "build": "next build",
+    "prestart": "node scripts/check-runtime.mjs",
     "start": "next start",
     "lint": "next lint",
-    "test": "node --env-file=.env --test tests/weather.test.mjs"
+    "pretest": "node scripts/check-runtime.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "verify:weather": "node --env-file=.env scripts/verify-weather.mjs"
   },
   "dependencies": {
     "@types/leaflet": "^1.9.22",

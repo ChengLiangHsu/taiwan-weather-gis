@@ -1,102 +1,47 @@
 import { NextRequest, NextResponse } from "next/server";
-import {
-  fetchCWAWeekForecast,
-  fetchCWA36hForecast,
-  fetchCWASunriseSunset,
-} from "@/lib/cwa/client";
+import { fetchCWAWeekForecast, fetchCWA36hForecast, fetchCWASunriseSunset } from "@/lib/cwa/client";
 import { normalizeCWAWeekLocation, normalizeCWALocation } from "@/lib/cwa/normalize";
-import {
-  getCountyWeatherFromCache,
-  saveCountyWeatherToCache,
-  getAllCachedWeather,
-} from "@/lib/db";
 import { CountyWeather } from "@/lib/cwa/types";
+import { saveAndReadOfficialWeather, type ForecastDataset } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+export const maxDuration = 60;
 
 export async function GET(req: NextRequest) {
+  const county = req.nextUrl.searchParams.get("county")?.replace("台", "臺");
   try {
-    const { searchParams } = new URL(req.url);
-    const requestedCounty = searchParams.get("county");
-
-    // 1. 若要求特定縣市且快取有效
-    if (requestedCounty) {
-      const cached = getCountyWeatherFromCache(requestedCounty);
-      if (cached) {
-        return NextResponse.json({
-          source: "sqlite-cache",
-          data: cached,
-        });
-      }
-    }
-
-    // 2. 若快取過期或查詢全部，向 CWA 抓取真實一週資料集 (F-D0047-091) 與日出日沒 (A-B0062-001)
+    // 每次先取得官方資料，再經 SQLite 寫入、讀回；不沿用任何舊快取。
+    const [week, sun] = await Promise.allSettled([fetchCWAWeekForecast(), fetchCWASunriseSunset()]);
+    const now = new Date();
     const weatherMap: Record<string, CountyWeather> = {};
-
+    const warnings: string[] = [];
+    let dataset: ForecastDataset = "F-D0047-091";
+    if (week.status === "fulfilled") {
+      for (const location of week.value) {
+        const times = sun.status === "fulfilled" ? sun.value[location.LocationName] : undefined;
+        weatherMap[location.LocationName] = normalizeCWAWeekLocation(location, times, now);
+      }
+    } else {
+      dataset = "F-C0032-001";
+      warnings.push("一週預報暫時無法取得，目前僅顯示 36 小時預報。");
+      for (const location of await fetchCWA36hForecast()) {
+        weatherMap[location.locationName] = normalizeCWALocation(location, now);
+      }
+    }
+    if (sun.status === "fulfilled") {
+      for (const data of Object.values(weatherMap)) Object.assign(data.current, sun.value[data.county] ?? {});
+    } else warnings.push("日出日沒資料暫時無法取得。");
+    if (!Object.keys(weatherMap).length) throw new Error("CWA forecast unavailable");
+    if (county && !weatherMap[county]) return NextResponse.json({ error: "查無此縣市預報" }, { status: 404 });
+    let stored: Record<string, CountyWeather>;
     try {
-      const [weekLocations, rawSunMap] = await Promise.all([
-        fetchCWAWeekForecast(),
-        fetchCWASunriseSunset().catch(() => ({})),
-      ]);
-      const sunMap: Record<string, { sunrise: string; sunset: string }> =
-        rawSunMap || {};
-
-      for (const loc of weekLocations) {
-        const sun =
-          sunMap[loc.LocationName] ||
-          sunMap[loc.LocationName.replace("臺", "台")];
-        const normalized = normalizeCWAWeekLocation(loc, sun);
-        weatherMap[normalized.county] = normalized;
-        saveCountyWeatherToCache(normalized.county, normalized);
-      }
-    } catch (weekErr) {
-      console.warn("F-D0047-091 fetch failed, fallback to 36h:", weekErr);
-      const raw36h = await fetchCWA36hForecast();
-      for (const loc of raw36h) {
-        const normalized = normalizeCWALocation(loc);
-        weatherMap[normalized.county] = normalized;
-        saveCountyWeatherToCache(normalized.county, normalized);
-      }
+      stored = saveAndReadOfficialWeather(weatherMap, dataset, sun.status === "fulfilled" ? "A-B0062-001" : null);
+    } catch {
+      return NextResponse.json({ error: "氣象資料庫暫時無法讀寫，請稍後重試。", code: "WEATHER_STORAGE_UNAVAILABLE" }, { status: 503 });
     }
-
-    if (requestedCounty) {
-      // 處理臺北市 / 台北市 相容性
-      const normalizedTarget = requestedCounty.replace("台", "臺");
-      const matched =
-        weatherMap[requestedCounty] ||
-        weatherMap[normalizedTarget] ||
-        Object.values(weatherMap)[0];
-
-      return NextResponse.json({
-        source: "cwa-live",
-        data: matched,
-      });
-    }
-
-    return NextResponse.json({
-      source: "cwa-live",
-      total: Object.keys(weatherMap).length,
-      data: weatherMap,
-    });
-  } catch (err: any) {
-    console.error("Weather API error:", err);
-
-    // 發生錯誤時嘗試回傳現有快取
-    const allCached = getAllCachedWeather();
-    if (Object.keys(allCached).length > 0) {
-      return NextResponse.json({
-        source: "fallback-stale-cache",
-        data: allCached,
-        error: err.message,
-      });
-    }
-
-    return NextResponse.json(
-      {
-        error: "Failed to fetch weather data",
-        message: err.message,
-      },
-      { status: 500 }
-    );
+    return NextResponse.json({ source: "cwa-live", storage: "sqlite", total: Object.keys(stored).length, warnings, data: county ? stored[county] : stored }, { headers: { "Cache-Control": "no-store" } });
+  } catch {
+    return NextResponse.json({ error: "暫時無法取得中央氣象署資料，請稍後重試。" }, { status: 503 });
   }
 }

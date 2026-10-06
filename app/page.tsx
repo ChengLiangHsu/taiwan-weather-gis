@@ -42,17 +42,21 @@ export default function Home() {
         const res = await fetch("/api/weather");
         if (!res.ok) throw new Error(`HTTP error: ${res.status}`);
         const json = await res.json();
+        if (!json.data || json.source !== "cwa-live") throw new Error("Invalid official weather response");
         if (json.data) {
+          setErrorMessage(json.warnings?.length ? json.warnings.join(" ") : null);
           setWeatherMap(json.data);
         }
       } catch (err: any) {
-        console.error("Failed to load weather data:", err);
-        setErrorMessage("連線至中央氣象署 API 發生錯誤，目前使用離線預覽資料。");
+        setWeatherMap({});
+        setErrorMessage("暫時無法取得中央氣象署資料，請稍後重新整理。");
       } finally {
         setLoading(false);
       }
     }
     loadWeather();
+    const timer = window.setInterval(loadWeather, 10 * 60 * 1000);
+    return () => window.clearInterval(timer);
   }, []);
 
   // 取得當前選定縣市的氣象資料（支援台/臺相容）
@@ -64,45 +68,7 @@ export default function Home() {
     const reverse = selectedCounty.replace("臺", "台");
     if (weatherMap[reverse]) return weatherMap[reverse];
 
-    // 若 API 尚未回傳，回傳預設結構
-    return {
-      county: selectedCounty,
-      updatedAt: new Date().toISOString(),
-      current: {
-        temp: 26,
-        apparentTemp: 27,
-        weather: "多雲時晴",
-        weatherCode: "2",
-        comfort: "舒適",
-        rainProb: 20,
-        uvIndex: 5.5,
-        aqi: 35,
-        advice: "午後對流雲系穩定，微風吹拂，適合外出散步與晾曬衣物。",
-        sunrise: "05:46",
-        sunset: "17:54",
-      },
-      periods: [
-        {
-          startTime: "",
-          endTime: "",
-          weather: "多雲時晴",
-          weatherCode: "2",
-          maxTemp: 28,
-          minTemp: 22,
-          comfort: "舒適",
-          rainProb: 20,
-        },
-      ],
-      weekly: [
-        { date: "今天", dayOfWeek: "今天", weather: "多雲時晴", weatherCode: "2", maxTemp: 28, minTemp: 22, rainProb: 20 },
-        { date: "明天", dayOfWeek: "明天", weather: "晴時多雲", weatherCode: "1", maxTemp: 29, minTemp: 23, rainProb: 15 },
-        { date: "後天", dayOfWeek: "後天", weather: "晴朗好天", weatherCode: "1", maxTemp: 30, minTemp: 23, rainProb: 10 },
-        { date: "10/24", dayOfWeek: "週四", weather: "短暫陣雨", weatherCode: "4", maxTemp: 25, minTemp: 20, rainProb: 60 },
-        { date: "10/25", dayOfWeek: "週五", weather: "多雲轉陰", weatherCode: "2", maxTemp: 26, minTemp: 21, rainProb: 30 },
-        { date: "10/26", dayOfWeek: "週六", weather: "溫暖晴朗", weatherCode: "1", maxTemp: 29, minTemp: 22, rainProb: 10, tag: "週末推薦" },
-        { date: "10/27", dayOfWeek: "週日", weather: "晴空萬里", weatherCode: "1", maxTemp: 30, minTemp: 23, rainProb: 5, tag: "週末推薦" },
-      ],
-    };
+    return null;
   };
 
   const currentWeather = getSelectedCountyWeather();
@@ -136,6 +102,8 @@ export default function Home() {
             <span>{errorMessage}</span>
           </div>
         )}
+
+        {!currentWeather && <p role="status" className="p-6 text-center">{loading ? "正在讀取官方預報…" : "-"}</p>}
 
         {/* Tab 1: 今日天氣與互動地圖 */}
         {activeTab === "today" && (
@@ -181,8 +149,7 @@ export default function Home() {
                 </span>
               </div>
               <p className="text-xs text-[#707881]">
-                資料來源：交通部中央氣象署 (CWA) 開放資料平臺。以 SQLite
-                快取為核心，提供即時生活氣象指引。
+                資料來源：交通部中央氣象署 (CWA) 開放資料平臺。每 10 分鐘同步預報；缺值顯示「-」。
               </p>
             </div>
             <div className="flex items-center gap-4 text-xs text-[#3f4850]">
@@ -206,7 +173,7 @@ export default function Home() {
           </div>
           <div className="mt-6 pt-4 border-t border-outline-variant/20 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-[#707881]">
             <p>© 2026 台灣天氣通 Taiwan Weather. 極簡、明確、好管理。</p>
-            <p>即時觀測資料自動快取運作中</p>
+            <p>顯示預報資料；氣溫非即時觀測值</p>
           </div>
         </div>
       </footer>

@@ -1,105 +1,41 @@
-import { CWALocation, CWAWeekLocation } from "./types";
+import { CWALocation, CWAWeekLocation, SunTimes } from "./types";
 
 export function getCWAKey(): string {
-  return (
-    process.env.CWA_API_KEY ||
-    process.env.CWAKey ||
-    process.env.NEXT_PUBLIC_CWA_API_KEY ||
-    ""
-  );
+  return process.env.CWA_API_KEY || process.env.CWAKey || "";
+}
+
+async function fetchDataset(id: string, params: Record<string, string> = {}) {
+  const key = getCWAKey();
+  if (!key) throw new Error("Missing CWA API Key");
+  const url = new URL(`https://opendata.cwa.gov.tw/api/v1/rest/datastore/${id}`);
+  url.search = new URLSearchParams({ Authorization: key, ...params }).toString();
+  const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(20000) });
+  if (!response.ok) throw new Error(`CWA ${id}: HTTP ${response.status}`);
+  const data = await response.json();
+  if (data.success !== "true" && data.success !== true) throw new Error(`CWA ${id}: invalid response`);
+  return data.records;
 }
 
 export async function fetchCWA36hForecast(): Promise<CWALocation[]> {
-  const apiKey = getCWAKey();
-  if (!apiKey) {
-    throw new Error("Missing CWA API Key in environment variables (.env)");
-  }
-
-  const url = `https://opendata.cwa.gov.tw/fileapi/v1/opendataapi/F-C0032-001?Authorization=${encodeURIComponent(
-    apiKey
-  )}&downloadType=WEB&format=JSON`;
-
-  const res = await fetch(url, {
-    next: { revalidate: 1800 }, // 快取 30 分鐘
-  });
-
-  if (!res.ok) {
-    throw new Error(`CWA API request failed with status: ${res.status}`);
-  }
-
-  const data = await res.json();
-  const locations: CWALocation[] =
-    data?.cwaopendata?.dataset?.location || [];
-
-  return locations;
+  const records = await fetchDataset("F-C0032-001");
+  if (!records?.location?.length) throw new Error("CWA 36h forecast is empty");
+  return records.location;
 }
 
 export async function fetchCWAWeekForecast(): Promise<CWAWeekLocation[]> {
-  const apiKey = getCWAKey();
-  if (!apiKey) {
-    throw new Error("Missing CWA API Key in environment variables (.env)");
-  }
-
-  const url = `https://opendata.cwa.gov.tw/api/v1/rest/datastore/F-D0047-091?Authorization=${encodeURIComponent(
-    apiKey
-  )}`;
-
-  const res = await fetch(url, {
-    next: { revalidate: 1800 }, // 快取 30 分鐘
-  });
-
-  if (!res.ok) {
-    throw new Error(`CWA Week Forecast API request failed with status: ${res.status}`);
-  }
-
-  const data = await res.json();
-  const locations: CWAWeekLocation[] =
-    data?.records?.Locations?.[0]?.Location || [];
-
+  const records = await fetchDataset("F-D0047-091");
+  const locations = records?.Locations?.[0]?.Location;
+  if (!locations?.length) throw new Error("CWA week forecast is empty");
   return locations;
 }
 
-export async function fetchCWASunriseSunset(): Promise<
-  Record<string, { sunrise: string; sunset: string }>
-> {
-  const apiKey = getCWAKey();
-  if (!apiKey) return {};
-
-  try {
-    const today = new Date().toLocaleDateString("en-CA", {
-      timeZone: "Asia/Taipei",
-    });
-    const nextDate = new Date(Date.now() + 86400000).toLocaleDateString(
-      "en-CA",
-      { timeZone: "Asia/Taipei" }
-    );
-    const url = `https://opendata.cwa.gov.tw/api/v1/rest/datastore/A-B0062-001?Authorization=${encodeURIComponent(
-      apiKey
-    )}&timeFrom=${today}&timeTo=${nextDate}`;
-
-    const res = await fetch(url, { next: { revalidate: 3600 } });
-    if (!res.ok) return {};
-
-    const data = await res.json();
-    const locs = data?.records?.locations?.location || [];
-    const resultMap: Record<string, { sunrise: string; sunset: string }> = {};
-
-    for (const loc of locs) {
-      const county = loc.CountyName || loc.locationName;
-      const todayTime =
-        loc.time?.find((t: any) => t.Date === today) || loc.time?.[0];
-      if (county && todayTime) {
-        resultMap[county] = {
-          sunrise: todayTime.SunRiseTime || "05:46",
-          sunset: todayTime.SunSetTime || "17:54",
-        };
-      }
-    }
-    return resultMap;
-  } catch (err) {
-    console.warn("Fetch CWA sunrise sunset failed:", err);
-    return {};
+export async function fetchCWASunriseSunset(now = new Date()): Promise<Record<string, SunTimes>> {
+  const today = now.toLocaleDateString("en-CA", { timeZone: "Asia/Taipei" });
+  const records = await fetchDataset("A-B0062-001", { Date: today });
+  const result: Record<string, SunTimes> = {};
+  for (const location of records?.locations?.location ?? []) {
+    const time = location.time?.find((item: { Date: string }) => item.Date === today);
+    if (time) result[location.CountyName] = { sunrise: time.SunRiseTime || null, sunset: time.SunSetTime || null };
   }
+  return result;
 }
-
-

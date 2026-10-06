@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { formatTemperature } from "@/lib/weather-display";
 import { CountyWeather } from "@/lib/cwa/types";
 
 interface TaiwanMapProps {
@@ -57,18 +58,13 @@ export default function TaiwanMap({
   const getDisplayTemp = (cName: string) => {
     const cKey = cName.replace("台", "臺");
     const info = weatherData[cName] || weatherData[cKey];
-    if (!info) return "25°";
-    const tempC = info.current.temp;
-    if (unit === "F") {
-      return `${Math.round((tempC * 9) / 5 + 32)}°`;
-    }
-    return `${tempC}°`;
+    return formatTemperature(info?.current.temp, unit);
   };
 
   const getRainColor = (cName: string) => {
     const cKey = cName.replace("台", "臺");
     const info = weatherData[cName] || weatherData[cKey];
-    if (!info) return "#fea619";
+    if (info?.current.rainProb == null || !Number.isFinite(info.current.rainProb)) return "#cbd5e1";
     const pop = info.current.rainProb;
     if (pop >= 50) return "#006194"; // 藍色雨水
     if (pop >= 25) return "#707881"; // 灰色陰天
@@ -248,7 +244,7 @@ export default function TaiwanMap({
           </h2>
         </div>
         <span className="text-xs text-[#707881]">
-          Google 地圖模式・可自由拖曳、縮放與點選
+          預報平均溫度・可拖曳、縮放與點選
         </span>
       </div>
 
@@ -257,16 +253,20 @@ export default function TaiwanMap({
         <div className="flex items-center gap-3 text-[#3f4850]">
           <span className="font-semibold text-outline">圖例：</span>
           <div className="flex items-center gap-1">
+            <span className="w-2 h-2 rounded-full bg-[#cbd5e1] inline-block"></span>
+            <span>-</span>
+          </div>
+          <div className="flex items-center gap-1">
             <span className="w-2 h-2 rounded-full bg-[#fea619] inline-block"></span>
-            <span>晴天</span>
+            <span>降雨 &lt;25%</span>
           </div>
           <div className="flex items-center gap-1">
             <span className="w-2 h-2 rounded-full bg-[#707881] inline-block"></span>
-            <span>陰雲</span>
+            <span>25–49%</span>
           </div>
           <div className="flex items-center gap-1">
             <span className="w-2 h-2 rounded-full bg-primary inline-block"></span>
-            <span>雨區</span>
+            <span>降雨 ≥50%</span>
           </div>
         </div>
 

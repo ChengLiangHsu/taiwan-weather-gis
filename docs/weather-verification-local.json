@@ -1,0 +1,13 @@
+{
+  "verifiedAt": "2026-10-05T02:53:20.464Z",
+  "target": "http://127.0.0.1:3100",
+  "counties": 22,
+  "checks": 1584,
+  "differences": [],
+  "sources": {
+    "weekly": "https://www.cwa.gov.tw/Data/js/week/ChartData_Week_County_C.js",
+    "periods": "https://www.cwa.gov.tw/Data/js/TableData_36hr_County_C.js",
+    "weekAPI": "https://opendata.cwa.gov.tw/api/v1/rest/datastore/F-D0047-091",
+    "sunAPI": "https://opendata.cwa.gov.tw/api/v1/rest/datastore/A-B0062-001"
+  }
+}

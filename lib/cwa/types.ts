@@ -43,10 +43,10 @@ export interface NormalizedForecastPeriod {
   endTime: string;
   weather: string;
   weatherCode: string;
-  maxTemp: number;
-  minTemp: number;
+  maxTemp: number | null;
+  minTemp: number | null;
   comfort: string;
-  rainProb: number;
+  rainProb: number | null;
   periodName?: string;
   timeRangeDisplay?: string;
 }
@@ -55,17 +55,19 @@ export interface CountyWeather {
   county: string;
   updatedAt: string;
   current: {
-    temp: number;
-    apparentTemp: number;
+    temp: number | null;
+    apparentTemp: number | null;
+    minApparentTemp: number | null;
+    maxApparentTemp: number | null;
     weather: string;
     weatherCode: string;
     comfort: string;
-    rainProb: number;
-    uvIndex: number;
-    aqi: number;
+    rainProb: number | null;
+    uvIndex: number | null;
+    aqi: number | null;
     advice: string;
-    sunrise: string;
-    sunset: string;
+    sunrise: string | null;
+    sunset: string | null;
   };
   periods: NormalizedForecastPeriod[];
   weekly: {
@@ -73,9 +75,16 @@ export interface CountyWeather {
     dayOfWeek: string;
     weather: string;
     weatherCode: string;
-    maxTemp: number;
-    minTemp: number;
-    rainProb: number;
+    maxTemp: number | null;
+    minTemp: number | null;
+    rainProb: number | null;
+    dayRainProb: number | null;
+    nightRainProb: number | null;
     tag?: string;
   }[];
+}
+
+export interface SunTimes {
+  sunrise: string | null;
+  sunset: string | null;
 }

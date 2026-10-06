@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "台灣天氣通 Taiwan Weather GIS - 即時氣象與生活指南",
+  title: "台灣天氣通 Taiwan Weather GIS - 縣市天氣預報",
   description: "結合中央氣象署 (CWA) 開放資料平臺與 GIS 互動地圖的台灣氣象生活儀表板",
 };
 
