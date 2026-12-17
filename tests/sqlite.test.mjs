@@ -35,7 +35,7 @@ function route(client) {
     '@/lib/db': storage,
   }).GET;
 }
-const request = { nextUrl: new URL('http://localhost/api/weather') };
+const request = { nextUrl: new URL('http://localhost/api/weather'), headers: new Headers() };
 const fail = async () => { throw new Error('upstream unavailable'); };
 
 test('SQLite 實際落盤、保留 null 與真實零值、重複同步不增加列數', () => {
@@ -134,3 +134,32 @@ test('SQLite 無法寫入時回傳 503，不假裝完成持久化', async () => 
   assert.equal(body.code, 'WEATHER_STORAGE_UNAVAILABLE');
   assert.equal(body.data, undefined);
 });
+
+test('county 使用原型屬性名（如 constructor）回 404，不回 200 空資料', async () => {
+  storage.saveAndReadOfficialWeather({ '臺中市': weather() }, 'F-D0047-091', null);
+  const response = await route({ fetchCWAWeekForecast: async () => [{ LocationName: '臺中市', WeatherElement: [] }], fetchCWASunriseSunset: async () => ({}) })({
+    nextUrl: new URL('http://localhost/api/weather?county=constructor'), headers: new Headers(),
+  });
+  assert.equal(response.status, 404);
+});
+
+test('併發請求共用同一次官方同步與寫入，不重複呼叫 CWA', async () => {
+  let calls = 0;
+  const handler = route({
+    fetchCWAWeekForecast: async () => { calls++; await new Promise(resolve => setTimeout(resolve, 20)); return [{ LocationName: '臺中市', WeatherElement: [] }]; },
+    fetchCWASunriseSunset: async () => ({}),
+  });
+  const responses = await Promise.all(Array.from({ length: 5 }, () => handler(request)));
+  assert.deepEqual(responses.map(response => response.status), [200, 200, 200, 200, 200]);
+  assert.equal(calls, 1);
+});
+
+test('同一 IP 超過每分鐘上限回 429，不回傳舊資料', async () => {
+  const handler = route({ fetchCWAWeekForecast: fail, fetchCWA36hForecast: fail, fetchCWASunriseSunset: fail });
+  const headers = new Headers({ 'x-real-ip': '203.0.113.9' });
+  const statuses = [];
+  for (let i = 0; i < 61; i++) statuses.push((await handler({ nextUrl: new URL('http://localhost/api/weather'), headers })).status);
+  assert.equal(statuses.slice(0, 60).every(status => status === 503), true);
+  assert.equal(statuses[60], 429);
+});
+

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { formatTemperature } from "@/lib/weather-display";
+import { escapeHTML, formatTemperature } from "@/lib/weather-display";
 import { CountyWeather } from "@/lib/cwa/types";
 
 interface TaiwanMapProps {
@@ -198,8 +198,8 @@ export default function TaiwanMap({
           <span style="width: 8px; height: 8px; border-radius: 9999px; display: inline-block; flex-shrink: 0; background-color: ${
             isSelected ? "#ffffff" : dotColor
           };"></span>
-          <span style="font-size: 12px; white-space: nowrap;">${county.shortName}</span>
-          <span style="font-size: 12px; color: ${isSelected ? "#ffffff" : "#006194"}; font-weight: bold;">${temp}</span>
+          <span style="font-size: 12px; white-space: nowrap;">${escapeHTML(county.shortName)}</span>
+          <span style="font-size: 12px; color: ${isSelected ? "#ffffff" : "#006194"}; font-weight: bold;">${escapeHTML(temp)}</span>
         </div>
       `;
 

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-TW">
+<head>
+<meta charset="utf-8">
+<title>taiwan-weather-gis 靜態資安掃描資訊圖表</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif; background: #f4f7fb; color: #0b1c30; }
+  .page { max-width: 1000px; margin: 0 auto; padding: 24px; }
+  h1 { margin: 0 0 4px; font-size: 26px; }
+  .sub { color: #44546a; font-size: 14px; margin-bottom: 16px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .card { background: #fff; border-radius: 12px; padding: 14px; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+  .card h2 { margin: 0 0 8px; font-size: 15px; color: #006194; }
+  .big { font-size: 34px; font-weight: 700; }
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #fff; margin-right: 4px; }
+  .m { background: #d97706; } .l { background: #2563eb; } .i { background: #64748b; }
+  ul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.6; }
+  .wide { grid-column: span 3; }
+  .flow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; }
+  .box { background: #eff4ff; border: 1px solid #bcd3f5; padding: 6px 10px; border-radius: 8px; }
+  .arrow { color: #006194; font-weight: 700; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  td, th { text-align: left; padding: 4px 6px; border-bottom: 1px solid #e5e9f0; }
+  .warn { background: #fff7ed; border: 1px solid #fdba74; border-radius: 10px; padding: 10px; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>台灣天氣通 資安靜態掃描總覽</h1>
+  <div class="sub">taiwan-weather-gis ｜ Git 追蹤 40 個檔案 ｜ 靜態審查（執行期驗證未完成）</div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>結論</h2>
+      <div class="big">0</div>
+      <div>高風險（High）</div>
+      <ul><li>未發現可直接利用的重大漏洞</li><li>金鑰未外洩於程式碼</li></ul>
+    </div>
+    <div class="card">
+      <h2>問題統計</h2>
+      <table>
+        <tr><td><span class="tag m">Medium</span></td><td>2</td></tr>
+        <tr><td><span class="tag l">Low</span></td><td>4</td></tr>
+        <tr><td><span class="tag i">Info</span></td><td>3</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h2>檢查結果</h2>
+      <ul>
+        <li>SQL Injection：未發現</li>
+        <li>XSS：未發現（僅縱深防禦提醒）</li>
+        <li>SSRF、CSRF：未發現／不適用</li>
+        <li>相依套件：npm audit 0 筆</li>
+      </ul>
+    </div>
+
+    <div class="card wide">
+      <h2>系統架構與資料流</h2>
+      <div class="flow">
+        <div class="box">瀏覽器（Next.js 頁面）</div><span class="arrow">→ 每 10 分鐘 →</span>
+        <div class="box">/api/weather（公開端點）</div><span class="arrow">→</span>
+        <div class="box">CWA 開放資料（金鑰在伺服器）</div>
+        <span class="arrow">｜</span>
+        <div class="box">SQLite 快取寫入</div>
+      </div>
+      <div class="flow" style="margin-top:8px;">
+        <div class="box">瀏覽器 → Google 地圖瓦片、Google Fonts（第三方）</div>
+      </div>
+    </div>
+
+    <div class="card wide">
+      <h2>漏洞清單（重點）</h2>
+      <table>
+        <tr><th>編號</th><th>等級</th><th>問題</th><th>位置</th></tr>
+        <tr><td>F-01</td><td><span class="tag m">Medium</span></td><td>無速率限制，每請求放大呼叫 CWA 與寫入 SQLite</td><td>route.ts:12-43</td></tr>
+        <tr><td>F-02</td><td><span class="tag l">Low</span></td><td><code>county=constructor</code> 繞過 404（原型鍵）</td><td>route.ts:36</td></tr>
+        <tr><td>F-03</td><td><span class="tag l">Low</span></td><td>缺少安全標頭（點擊劫持、無 CSP）</td><td>next.config.mjs, layout.tsx</td></tr>
+        <tr><td>F-04</td><td><span class="tag l">Low</span></td><td>錯誤被吞掉，無任何日誌</td><td>route.ts:40,44</td></tr>
+        <tr><td>F-05</td><td><span class="tag l">Low</span></td><td>金鑰放在 URL 查詢字串</td><td>client.ts:11</td></tr>
+        <tr><td>F-06</td><td><span class="tag l">Low</span></td><td>每請求開寫入交易，併發鎖競爭</td><td>db.ts:38</td></tr>
+        <tr><td>F-07～F-10</td><td><span class="tag i">Info</span></td><td>divIcon 字串範本、健康檢查、第三方隱私、DB 路徑</td><td>TaiwanMap.tsx:206</td></tr>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>修補優先順序</h2>
+      <ol style="margin:0;padding-left:18px;font-size:13px;line-height:1.7;">
+        <li>F-01：快取＋限流（同時解 F-06）</li>
+        <li>F-03：加安全標頭</li>
+        <li>F-02：改用 Object.hasOwn</li>
+        <li>F-04：補錯誤日誌</li>
+      </ol>
+    </div>
+    <div class="card wide warn">
+      <strong>尚未完成的部分：</strong>執行期驗證被權限層拒絕，F-01、F-02、F-06 仍待實測；GitHub 機密掃描無權限（403）；git 歷史只有 1 個 commit，無法追溯舊金鑰；部署平台設定未檢查。
+    </div>
+  </div>
+</div>
+</body>
+</html>

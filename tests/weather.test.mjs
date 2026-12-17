@@ -17,7 +17,10 @@ afterEach(() => {
   rmSync(testDirectory, { recursive: true, force: true });
 });
 const { normalizeCWAWeekLocation, normalizeCWALocation, numberOrNull } = loadTS('../lib/cwa/normalize.ts');
-const { formatRain, formatTemperature } = loadTS('../lib/weather-display.ts');
+const { formatRain, formatTemperature, escapeHTML } = loadTS('../lib/weather-display.ts');
+test('地圖標記插入的文字會跳脫 HTML 特殊字元', () => {
+  assert.equal(escapeHTML('<img src=x onerror="alert(1)">'), '&lt;img src=x onerror=&quot;alert(1)&quot;&gt;');
+});
 const now = new Date('2026-10-05T09:00:00+08:00');
 const starts = ['2026-10-05T06:00:00+08:00', '2026-10-05T18:00:00+08:00', '2026-10-06T06:00:00+08:00'];
 const ends = ['2026-10-05T18:00:00+08:00', '2026-10-06T06:00:00+08:00', '2026-10-06T18:00:00+08:00'];
@@ -98,7 +101,7 @@ function route(client) {
     '@/lib/db':storage,
   }).GET;
 }
-const request=county=>({nextUrl:new URL(`http://localhost/api/weather${county?'?county='+encodeURIComponent(county):''}`)});
+const request=county=>({nextUrl:new URL(`http://localhost/api/weather${county?'?county='+encodeURIComponent(county):''}`),headers:new Headers()});
 test('API 上游皆失敗時回傳 503，不回傳模擬或過期天氣',async()=>{
   const fail=async()=>{throw new Error('upstream unavailable');};
   const response=await route({fetchCWAWeekForecast:fail,fetchCWA36hForecast:fail,fetchCWASunriseSunset:fail})(request());
