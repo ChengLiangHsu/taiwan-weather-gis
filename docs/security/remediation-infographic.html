@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-TW">
+<head>
+<meta charset="utf-8">
+<title>taiwan-weather-gis 資安修補總覽</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif; background: #f4f7fb; color: #0b1c30; }
+  .page { max-width: 1000px; margin: 0 auto; padding: 24px; }
+  h1 { margin: 0 0 4px; font-size: 26px; }
+  .sub { color: #44546a; font-size: 14px; margin-bottom: 16px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .card { background: #fff; border-radius: 12px; padding: 14px; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+  .card h2 { margin: 0 0 8px; font-size: 15px; color: #006194; }
+  .wide { grid-column: span 3; }
+  .big { font-size: 30px; font-weight: 700; color: #15803d; }
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #fff; }
+  .m { background: #d97706; } .l { background: #2563eb; } .i { background: #64748b; } .ok { background: #15803d; } .acc { background: #94a3b8; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  td, th { text-align: left; padding: 5px 6px; border-bottom: 1px solid #e5e9f0; vertical-align: top; }
+  .before { background: #fef2f2; border-radius: 8px; padding: 8px; font-size: 12px; }
+  .after { background: #f0fdf4; border-radius: 8px; padding: 8px; font-size: 12px; }
+  pre { margin: 0; white-space: pre-wrap; font-size: 11.5px; line-height: 1.5; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .note { background: #fff7ed; border: 1px solid #fdba74; border-radius: 10px; padding: 10px; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>台灣天氣通 資安修補總覽</h1>
+  <div class="sub">分支 security/remediation-2026 ｜ 依據靜態審查 10 項發現 ｜ 修補 6 項、接受 4 項</div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>修補結果</h2>
+      <div class="big">6 / 10</div>
+      <div>已修補或部分緩解</div>
+    </div>
+    <div class="card">
+      <h2>測試結果</h2>
+      <table>
+        <tr><td>npm test</td><td><span class="tag ok">26/26</span></td></tr>
+        <tr><td>tsc --noEmit</td><td><span class="tag ok">通過</span></td></tr>
+        <tr><td>npm run build</td><td><span class="tag ok">成功</span></td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h2>設計取捨</h2>
+      <div style="font-size:13px;line-height:1.6;">不加入回傳舊資料的快取：既有測試要求「官方失敗不得使用 SQLite 舊資料」，改用速率限制與併發合併。</div>
+    </div>
+
+    <div class="card wide">
+      <h2>修補前後對照</h2>
+      <table>
+        <tr><th>ID</th><th>等級</th><th>修補前</th><th>修補後</th><th>狀態</th></tr>
+        <tr><td>F-01</td><td><span class="tag m">Medium</span></td><td>無速率限制，每請求都呼叫 CWA 並寫入 SQLite</td><td>每 IP 每分鐘 60 次（超過回 429）；併發請求共用一次同步</td><td><span class="tag ok">已修補</span></td></tr>
+        <tr><td>F-02</td><td><span class="tag l">Low</span></td><td><code>county=constructor</code> 回 200 無資料</td><td>改用 <code>Object.hasOwn</code>，回 404</td><td><span class="tag ok">已修補</span></td></tr>
+        <tr><td>F-03</td><td><span class="tag l">Low</span></td><td>無安全標頭</td><td>加入 X-Frame-Options、nosniff、Referrer-Policy、HSTS</td><td><span class="tag ok">已修補</span></td></tr>
+        <tr><td>F-04</td><td><span class="tag l">Low</span></td><td>錯誤被 <code>catch {}</code> 吞掉</td><td>以 <code>console.error</code> 記錄訊息（不含 URL 與金鑰）</td><td><span class="tag ok">已修補</span></td></tr>
+        <tr><td>F-05</td><td><span class="tag l">Low</span></td><td>金鑰在查詢字串</td><td>CWA 介面限制，未改動；建議檢查平台日誌</td><td><span class="tag acc">接受</span></td></tr>
+        <tr><td>F-06</td><td><span class="tag l">Low</span></td><td>每請求寫入交易互相搶鎖</td><td>併發請求合併為一次寫入</td><td><span class="tag ok">部分緩解</span></td></tr>
+        <tr><td>F-07</td><td><span class="tag i">Info</span></td><td>地圖標記字串範本直接插值</td><td>插值經 <code>escapeHTML</code> 跳脫</td><td><span class="tag ok">已修補</span></td></tr>
+        <tr><td>F-08～F-10</td><td><span class="tag i">Info</span></td><td>健康檢查、第三方瓦片、DB 路徑</td><td>風險低或需維運決策，未改動</td><td><span class="tag acc">接受</span></td></tr>
+      </table>
+    </div>
+
+    <div class="card wide">
+      <h2>修補方式示意：F-01 速率限制與併發合併</h2>
+      <div class="pair">
+        <div class="before"><strong>修補前</strong><pre>export async function GET(req) {
+  // 每次請求都直接呼叫 CWA
+  const [week, sun] = await Promise.allSettled([
+    fetchCWAWeekForecast(),
+    fetchCWASunriseSunset(),
+  ]);
+  // 每次請求都寫入 SQLite
+}</pre></div>
+        <div class="after"><strong>修補後</strong><pre>let inflight = null;
+function refreshOfficialWeather() {
+  inflight ??= syncOfficialWeather()
+    .finally(() => { inflight = null; });
+  return inflight;   // 併發共用一次同步
+}
+export async function GET(req) {
+  if (isRateLimited(clientIp(req), Date.now()))
+    return 429;      // 不回傳舊資料
+  snapshot = await refreshOfficialWeather();
+}</pre></div>
+      </div>
+    </div>
+
+    <div class="card wide">
+      <h2>修補方式示意：F-02 原型鍵</h2>
+      <div class="pair">
+        <div class="before"><strong>修補前</strong><pre>if (county && !weatherMap[county]) return 404;
+// county=constructor → weatherMap["constructor"] 為函式（truthy），不回 404</pre></div>
+        <div class="after"><strong>修補後</strong><pre>if (county && !Object.hasOwn(stored, county)) return 404;
+// 只承認物件自身的鍵</pre></div>
+      </div>
+    </div>
+
+    <div class="card wide note">
+      <strong>尚未完成的部分：</strong>執行期 HTTP 驗證（安全標頭實際輸出、429 實際流量）未執行，目前以單元測試與建置驗證。速率限制為每實例獨立計數，多實例部署時全站上限會變高；若需嚴格限制，需改用共享儲存或平台 WAF。CSP 尚未加入。
+    </div>
+  </div>
+</div>
+</body>
+</html>

@@ -7,6 +7,7 @@ export const formatText = (value: string | null | undefined) => {
   const text = value?.trim();
   return !text || ["-", "－", "資料暫缺"].includes(text) ? "-" : text;
 };
+export const escapeHTML = (value: string) => value.replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]!);
 export const uvLevel = (value: number | null | undefined) => !hasNumber(value) ? "-" : value < 3 ? "低量" : value < 6 ? "中量" : value < 8 ? "高量" : value < 11 ? "過量" : "危險級";
 
 export const weatherIcon = (weather: string) => {
